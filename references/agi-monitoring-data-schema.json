@@ -1,0 +1,359 @@
+{
+  "_meta": {
+    "version": "1.0.0",
+    "description": "Master data schema for AGI Intelligence Dashboard. All data flowing into the dashboard must conform to this schema.",
+    "last_updated": "2026-03-24",
+    "notes": "Use null for optional fields when data is unavailable. Never omit required fields."
+  },
+
+  "schemas": {
+
+    "article": {
+      "_description": "A single article/news item ingested from any source",
+      "_required": ["id", "headline", "outlet_id", "url", "published_at"],
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "format": "{outlet_id}-{timestamp_ms}",
+          "example": "mit-tech-review-1711285200000",
+          "description": "Unique article identifier"
+        },
+        "headline": {
+          "type": "string",
+          "required": true,
+          "max_length": 300,
+          "example": "OpenAI announces GPT-5 with reasoning capabilities exceeding human benchmarks",
+          "description": "Article headline, cleaned of HTML"
+        },
+        "outlet_id": {
+          "type": "string",
+          "required": true,
+          "example": "mit-tech-review",
+          "description": "Must match an id in outlets.json"
+        },
+        "outlet_name": {
+          "type": "string",
+          "required": true,
+          "example": "MIT Technology Review",
+          "description": "Human-readable outlet name (denormalized for rendering)"
+        },
+        "url": {
+          "type": "string",
+          "required": true,
+          "format": "https://...",
+          "example": "https://www.technologyreview.com/2026/03/24/gpt5-reasoning/",
+          "description": "Canonical article URL"
+        },
+        "published_at": {
+          "type": "string",
+          "required": true,
+          "format": "ISO 8601",
+          "example": "2026-03-24T14:30:00Z",
+          "description": "Publication datetime in UTC"
+        },
+        "fetched_at": {
+          "type": "string",
+          "required": false,
+          "format": "ISO 8601",
+          "example": "2026-03-24T14:45:00Z",
+          "description": "When the article was ingested by our system"
+        },
+        "summary": {
+          "type": "string",
+          "required": false,
+          "max_length": 500,
+          "example": "OpenAI's latest model demonstrates strong performance on mathematical and scientific reasoning tasks...",
+          "description": "Article excerpt or generated summary. Strip HTML."
+        },
+        "full_text": {
+          "type": "string",
+          "required": false,
+          "description": "Full article body (if accessible). Store separately if large."
+        },
+        "author": {
+          "type": "string",
+          "required": false,
+          "example": "Will Douglas Heaven",
+          "description": "Article author name(s)"
+        },
+        "category": {
+          "type": "string",
+          "required": false,
+          "enum": ["research", "product", "funding", "policy", "opinion", "interview", "analysis", "breaking", "feature"],
+          "example": "research",
+          "description": "Article category/type"
+        },
+        "tags": {
+          "type": "array",
+          "items": "string",
+          "required": false,
+          "example": ["GPT-5", "OpenAI", "reasoning", "benchmarks"],
+          "description": "Topic tags extracted from article or outlet taxonomy"
+        },
+        "image_url": {
+          "type": "string",
+          "required": false,
+          "example": "https://cdn.technologyreview.com/images/gpt5-hero.jpg",
+          "description": "OG image or article thumbnail URL"
+        },
+        "logo_url": {
+          "type": "string",
+          "required": false,
+          "example": "https://www.technologyreview.com/favicon.ico",
+          "description": "Outlet logo/favicon URL (denormalized for rendering)"
+        }
+      }
+    },
+
+    "amplification": {
+      "_description": "Social amplification data for a single article. Enriched after initial ingestion.",
+      "_required": ["article_id", "amplification_score"],
+      "fields": {
+        "article_id": {
+          "type": "string",
+          "required": true,
+          "description": "References article.id"
+        },
+        "amplification_score": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 100,
+          "example": 87,
+          "description": "Composite social signal score (0-100). 100 = viral, 0 = no traction."
+        },
+        "twitter_mentions": {
+          "type": "integer",
+          "required": false,
+          "example": 342,
+          "description": "Number of tweets mentioning article URL or headline"
+        },
+        "reddit_score": {
+          "type": "integer",
+          "required": false,
+          "example": 1840,
+          "description": "Total Reddit points across posts about this article"
+        },
+        "linkedin_shares": {
+          "type": "integer",
+          "required": false,
+          "example": 94,
+          "description": "LinkedIn share count (if available)"
+        },
+        "hn_points": {
+          "type": "integer",
+          "required": false,
+          "example": 420,
+          "description": "Hacker News total points for article (free signal)"
+        },
+        "secondary_pickups": {
+          "type": "integer",
+          "required": false,
+          "example": 12,
+          "description": "Number of other outlets that republished or cited this article"
+        },
+        "velocity_1h": {
+          "type": "number",
+          "required": false,
+          "example": 145.5,
+          "description": "Mentions per hour in first hour (detects breaking news)"
+        },
+        "velocity_24h": {
+          "type": "number",
+          "required": false,
+          "example": 28.3,
+          "description": "Mentions per hour over 24-hour window"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "ISO 8601",
+          "required": false,
+          "example": "2026-03-24T16:00:00Z",
+          "description": "Last time amplification data was refreshed"
+        }
+      }
+    },
+
+    "outlet_credibility": {
+      "_description": "Credibility scoring for an outlet. Reviewed and updated monthly.",
+      "_required": ["outlet_id", "credibility_score"],
+      "fields": {
+        "outlet_id": {
+          "type": "string",
+          "required": true,
+          "description": "References outlet.id in outlets.json"
+        },
+        "credibility_score": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 100,
+          "example": 92,
+          "description": "Composite credibility score. 100 = most credible."
+        },
+        "domain_authority": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 100,
+          "example": 88,
+          "description": "Moz Domain Authority or Ahrefs DR"
+        },
+        "editorial_standard": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 100,
+          "example": 95,
+          "description": "Manual rating: editorial standards, fact-checking policies"
+        },
+        "bias_score": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 100,
+          "example": 75,
+          "description": "0 = extreme bias, 100 = center. Source: AllSides or Ad Fontes."
+        },
+        "correction_rate": {
+          "type": "number",
+          "required": false,
+          "example": 0.02,
+          "description": "Corrections / total articles. Lower is better."
+        },
+        "agi_accuracy_rate": {
+          "type": "number",
+          "required": false,
+          "example": 0.89,
+          "description": "Custom metric: % of AGI predictions/claims that proved accurate"
+        },
+        "tier": {
+          "type": "integer",
+          "required": false,
+          "enum": [1, 2, 3],
+          "example": 1,
+          "description": "1=top, 2=mid, 3=niche. Affects card display prominence."
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "YYYY-MM",
+          "required": false,
+          "example": "2026-03",
+          "description": "Month this score was last reviewed"
+        }
+      }
+    },
+
+    "dashboard_feed": {
+      "_description": "The final merged output that the dashboard frontend consumes. Generated by the data pipeline.",
+      "fields": {
+        "generated_at": {
+          "type": "string",
+          "format": "ISO 8601",
+          "required": true,
+          "example": "2026-03-24T16:00:00Z",
+          "description": "When this feed was generated"
+        },
+        "total_articles": {
+          "type": "integer",
+          "required": true,
+          "example": 48,
+          "description": "Total articles in this feed"
+        },
+        "articles": {
+          "type": "array",
+          "items": "article_enriched",
+          "required": true,
+          "description": "Array of enriched articles (article + amplification + credibility merged)"
+        },
+        "ticker_items": {
+          "type": "array",
+          "items": {
+            "headline": "string",
+            "outlet": "string",
+            "url": "string",
+            "published_at": "string"
+          },
+          "required": false,
+          "description": "Simplified array for the ticker. Usually top 20 by recency."
+        },
+        "top_stories": {
+          "type": "array",
+          "max_items": 5,
+          "description": "Highlighted top stories by combined recency + amplification score"
+        },
+        "stats": {
+          "type": "object",
+          "fields": {
+            "outlets_active": { "type": "integer", "example": 47 },
+            "articles_last_24h": { "type": "integer", "example": 183 },
+            "avg_amplification": { "type": "number", "example": 42.7 },
+            "top_outlet_today": { "type": "string", "example": "MIT Technology Review" },
+            "trending_keyword": { "type": "string", "example": "reasoning models" }
+          }
+        }
+      }
+    },
+
+    "article_enriched": {
+      "_description": "Merged article object used in dashboard_feed.articles. Article + amplification + outlet credibility.",
+      "_extends": "article",
+      "additional_fields": {
+        "amplification_score": { "type": "integer", "min": 0, "max": 100 },
+        "credibility_score": { "type": "integer", "min": 0, "max": 100 },
+        "display_tier": { "type": "integer", "enum": [1, 2, 3] },
+        "is_featured": { "type": "boolean", "description": "True for top 3 stories by amplification" },
+        "age_label": { "type": "string", "example": "2h ago", "description": "Human-readable age" }
+      }
+    }
+  },
+
+  "example_article": {
+    "id": "mit-tech-review-1711285200000",
+    "headline": "OpenAI announces GPT-5 with reasoning capabilities exceeding human benchmarks",
+    "outlet_id": "mit-tech-review",
+    "outlet_name": "MIT Technology Review",
+    "url": "https://www.technologyreview.com/2026/03/24/gpt5-reasoning/",
+    "published_at": "2026-03-24T14:30:00Z",
+    "fetched_at": "2026-03-24T14:45:00Z",
+    "summary": "OpenAI's latest model demonstrates strong performance on mathematical and scientific reasoning tasks, scoring above the 95th percentile on standardized tests...",
+    "author": "Will Douglas Heaven",
+    "category": "product",
+    "tags": ["GPT-5", "OpenAI", "reasoning", "benchmarks", "AGI"],
+    "image_url": "https://cdn.technologyreview.com/images/gpt5.jpg",
+    "logo_url": "https://www.technologyreview.com/favicon.ico",
+    "amplification_score": 94,
+    "credibility_score": 96,
+    "twitter_mentions": 8420,
+    "hn_points": 1240,
+    "display_tier": 1,
+    "is_featured": true,
+    "age_label": "2h ago"
+  },
+
+  "validation_rules": {
+    "id_format": "Must be URL-safe: lowercase, hyphens only, no spaces",
+    "url_format": "Must start with https://",
+    "dates": "Must be valid ISO 8601. Use UTC (Z suffix).",
+    "scores": "Integer 0-100. Use null if not yet calculated.",
+    "summary_length": "Truncate to 500 chars max. Strip all HTML tags.",
+    "headline_length": "Truncate to 300 chars. No HTML."
+  },
+
+  "pipeline_notes": {
+    "ingestion_order": [
+      "1. Fetch raw RSS/API data (Layer 2)",
+      "2. Parse and normalize to article schema",
+      "3. Deduplicate by URL",
+      "4. Enrich with amplification data (Layer 3)",
+      "5. Merge outlet credibility scores (Layer 4)",
+      "6. Sort by (amplification_score * 0.4) + (recency_score * 0.6)",
+      "7. Build dashboard_feed object",
+      "8. Write articles.json to hosting"
+    ],
+    "deduplication": "Use URL as dedup key. Also check headline similarity (>85% match = likely duplicate).",
+    "sorting": "Default sort: weighted score = (amplification * 0.4) + (recency_normalized * 0.6). Recency normalized: 1.0 for <1h, 0.8 for 1-6h, 0.5 for 6-24h, 0.2 for >24h.",
+    "max_articles": "Keep 50 most recent enriched articles in dashboard_feed. Archive older ones separately."
+  }
+}

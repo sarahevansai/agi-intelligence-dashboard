@@ -1,0 +1,38 @@
+{
+  "name": "agi-intelligence-dashboard",
+  "version": "1.0.0",
+  "description": "Real-time AGI positioning intelligence dashboard. Monitor news, track amplification, score credibility.",
+  "main": "references/sample-dashboard-index.html",
+  "scripts": {
+    "start": "open references/sample-dashboard-index.html",
+    "deploy:vercel": "vercel deploy",
+    "deploy:github-pages": "git push origin main",
+    "test": "echo \"No tests yet. Contributions welcome!\" && exit 0"
+  },
+  "keywords": [
+    "dashboard",
+    "intelligence",
+    "monitoring",
+    "agi",
+    "news",
+    "tracking",
+    "amplification",
+    "credibility",
+    "real-time"
+  ],
+  "author": "Sarah Evans <sarah@zenmedia.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sarahevans/agi-intelligence-dashboard.git"
+  },
+  "homepage": "https://github.com/sarahevans/agi-intelligence-dashboard#readme",
+  "devDependencies": {},
+  "optionalDependencies": {
+    "n8n": "^1.0.0",
+    "vercel": "^latest"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}

@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AGI Intelligence Dashboard</title>
+  <meta name="description" content="Real-time AGI news monitoring — tracking 100+ outlets, amplification signals, and leadership credibility.">
+  
+  <style>
+    /* ============================================================
+       CONFIGURATION: Change these CSS variables to retheme the
+       entire dashboard in ~10 minutes.
+       See SKILL.md → "Color Theme Customization" for more options.
+    ============================================================ */
+    :root {
+      /* Brand Colors */
+      --primary: #6C63FF;        /* Main brand color (purple for AGI) */
+      --primary-glow: rgba(108, 99, 255, 0.15);
+      --accent: #FF6B6B;         /* Highlight/alert color */
+      --accent-2: #00C2A8;       /* Secondary accent (teal) */
+      
+      /* Backgrounds */
+      --bg-dark: #0A0A0F;        /* Page background */
+      --bg-card: #13131A;        /* Card background */
+      --bg-card-hover: #1A1A24;  /* Card hover state */
+      --bg-header: rgba(10, 10, 15, 0.95); /* Header background */
+      
+      /* Text */
+      --text-primary: #FFFFFF;
+      --text-secondary: #8B8B9E;
+      --text-muted: #4A4A5E;
+      
+      /* Borders */
+      --border: #1E1E2E;
+      --border-accent: rgba(108, 99, 255, 0.3);
+      
+      /* Status */
+      --success: #00C2A8;
+      --warning: #FFB347;
+      --danger: #FF6B6B;
+      
+      /* Typography */
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'SF Mono', 'Fira Code', Consolas, monospace;
+    }
+
+    /* ============================================================
+       RESET & BASE
+    ============================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    
+    html { scroll-behavior: smooth; }
+    
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.6;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* ============================================================
+       HEADER
+    ============================================================ */
+    .header {
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+    
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    
+    .brand-text h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    
+    .brand-text p {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--success);
+      font-weight: 600;
+    }
+    
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+    
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+    
+    .header-stats {
+      display: flex;
+      gap: 16px;
+    }
+    
+    .header-stat {
+      text-align: center;
+    }
+    
+    .header-stat .value {
+      display: block;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      line-height: 1;
+    }
+    
+    .header-stat .label {
+      font-size: 10px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .last-updated {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* ============================================================
+       NEWS TICKER
+    ============================================================ */
+    .ticker-wrap {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+      padding: 10px 0;
+    }
+    
+    .ticker-label {
+      background: var(--primary);
+      color: white;
+      padding: 4px 12px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      float: left;
+      position: relative;
+      z-index: 2;
+    }
+    
+    .ticker-track {
+      display: flex;
+      animation: ticker-scroll 60s linear infinite;
+      padding-left: 100px;
+    }
+    
+    .ticker-track:hover { animation-play-state: paused; }
+    
+    @keyframes ticker-scroll {
+      0% { transform: translateX(100vw); }
+      100% { transform: translateX(-100%); }
+    }
+    
+    .ticker-item {
+      white-space: nowrap;
+      padding: 0 32px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .ticker-outlet {
+      color: var(--primary);
+      font-weight: 600;
+    }
+    
+    .ticker-headline {
+      color: var(--text-secondary);
+    }
+    
+    .ticker-sep {
+      color: var(--text-muted);
+    }
+
+    /* ============================================================
+       MAIN LAYOUT
+    ============================================================ */
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 24px;
+    }
+    
+    @media (max-width: 1024px) {
+      .grid { grid-template-columns: 1fr; }
+      .sidebar { order: -1; }
+    }
+
+    /* ============================================================
+       SECTION HEADERS
+    ============================================================ */
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .section-title::before {
+      content: '';
+      display: block;
+      width: 3px;
+      height: 14px;
+      background: var(--primary);
+      border-radius: 2px;
+    }
+
+    /* ============================================================
+       NEWS CARDS
+    ============================================================ */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    .card:hover {
+      border-color: var(--border-accent);
+      background: var(--bg-card-hover);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    }
+    
+    .card.featured {
+      border-color: var(--border-accent);
+      background: linear-gradient(135deg, var(--bg-card) 0%, rgba(108, 99, 255, 0.05) 100%);
+    }
+    
+    .card.featured::before {
+      content: 'TOP STORY';
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      background: var(--primary);
+      color: white;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 3px 8px;
+      border-radius: 4px;
+    }
+    
+    .card-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    
+    .outlet-logo {
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background: var(--border);
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    
+    .outlet-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    
+    .card-age {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+    
+    .card-headline {
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    
+    .card-summary {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 16px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    
+    .card-footer {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    
+    .score-badge {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 20px;
+    }
+    
+    .score-badge.amplification {
+      background: rgba(108, 99, 255, 0.12);
+      color: var(--primary);
+    }
+    
+    .score-badge.credibility {
+      background: rgba(0, 194, 168, 0.12);
+      color: var(--accent-2);
+    }
+    
+    .score-badge.amplification.high { background: rgba(255, 107, 107, 0.12); color: var(--accent); }
+    
+    .score-bar {
+      flex: 1;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    
+    .score-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      transition: width 0.5s ease;
+    }
+
+    /* ============================================================
+       SIDEBAR
+    ============================================================ */
+    .sidebar > * + * { margin-top: 24px; }
+    
+    .sidebar-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    
+    /* Stats Panel */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    
+    .stat-item {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    
+    .stat-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--primary);
+      line-height: 1;
+    }
+    
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+    
+    /* Credibility Rankings */
+    .credibility-list { margin-top: 16px; }
+    
+    .credibility-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .credibility-item:last-child { border-bottom: none; }
+    
+    .cred-rank {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      width: 20px;
+    }
+    
+    .cred-outlet { flex: 1; font-size: 13px; font-weight: 500; }
+    
+    .cred-score {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--accent-2);
+    }
+    
+    .cred-bar {
+      width: 60px;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    
+    .cred-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--accent-2);
+    }
+    
+    /* Trending Topics */
+    .topic-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    
+    .topic-tag {
+      background: var(--bg-dark);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    
+    .topic-tag:hover, .topic-tag.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: var(--primary-glow);
+    }
+    
+    .topic-tag .count {
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    /* ============================================================
+       LOADING STATE
+    ============================================================ */
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      flex-direction: column;
+      gap: 16px;
+    }
+    
+    .loading-spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    
+    @keyframes spin { to { transform: rotate(360deg); } }
+    
+    .loading-text {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    
+    .loading-overlay.hidden { display: none; }
+
+    /* ============================================================
+       EMPTY STATE
+    ============================================================ */
+    .empty-state {
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--text-secondary);
+    }
+    
+    .empty-state h3 { margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; }
+    
+    /* ============================================================
+       FOOTER
+    ============================================================ */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 24px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 48px;
+    }
+    
+    .footer a { color: var(--text-secondary); }
+  </style>
+</head>
+
+<body>
+
+  <!-- Loading overlay -->
+  <div class="loading-overlay" id="loading">
+    <div class="loading-spinner"></div>
+    <div class="loading-text">Loading intelligence feed...</div>
+  </div>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-brand">
+      <div class="brand-icon">🧠</div>
+      <div class="brand-text">
+        <h1 id="brand-title">AGI Intelligence Dashboard</h1>
+        <p id="brand-subtitle">Real-time monitoring · 100+ outlets</p>
+      </div>
+    </div>
+    
+    <div class="header-status">
+      <div class="header-stats">
+        <div class="header-stat">
+          <span class="value" id="stat-outlets">—</span>
+          <span class="label">Outlets</span>
+        </div>
+        <div class="header-stat">
+          <span class="value" id="stat-articles">—</span>
+          <span class="label">Articles</span>
+        </div>
+        <div class="header-stat">
+          <span class="value" id="stat-avg-amp">—</span>
+          <span class="label">Avg Amp.</span>
+        </div>
+      </div>
+      
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        LIVE
+      </div>
+      
+      <div class="last-updated" id="last-updated">Loading...</div>
+    </div>
+  </header>
+
+  <!-- Ticker -->
+  <div class="ticker-wrap">
+    <span class="ticker-label">BREAKING</span>
+    <div class="ticker-track" id="ticker-track">
+      <span class="ticker-item"><span class="ticker-outlet">Loading</span><span class="ticker-headline">Fetching latest headlines...</span></span>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="container">
+    <div class="grid">
+      
+      <!-- Main Feed -->
+      <main>
+        <div class="section-header">
+          <div class="section-title">Latest Intelligence</div>
+          <div style="display:flex;gap:8px">
+            <button onclick="filterCards('all')" id="filter-all" style="background:var(--primary);color:white;border:none;padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer">All</button>
+            <button onclick="filterCards('featured')" id="filter-featured" style="background:var(--bg-card);color:var(--text-secondary);border:1px solid var(--border);padding:5px 12px;border-radius:6px;font-size:12px;cursor:pointer">Top Stories</button>
+          </div>
+        </div>
+        
+        <div class="cards-grid" id="cards-container">
+          <!-- Cards injected by JS -->
+        </div>
+      </main>
+
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        
+        <!-- Stats Panel -->
+        <div class="sidebar-card">
+          <div class="section-title">Feed Statistics</div>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <div class="stat-value" id="sidebar-outlets">—</div>
+              <div class="stat-label">Active Outlets</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="sidebar-24h">—</div>
+              <div class="stat-label">Last 24h</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="sidebar-amp">—</div>
+              <div class="stat-label">Avg Amplification</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value" id="sidebar-top">—</div>
+              <div class="stat-label">Top Outlet</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Credibility Rankings -->
+        <div class="sidebar-card">
+          <div class="section-title">Credibility Rankings</div>
+          <div class="credibility-list" id="credibility-list">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+        <!-- Trending Topics -->
+        <div class="sidebar-card">
+          <div class="section-title">Trending Topics</div>
+          <div class="topic-tags" id="topic-tags">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>AGI Intelligence Dashboard · Data refreshes every 5 minutes · <a href="#">Powered by Kai</a></p>
+  </footer>
+
+  <script>
+    /* ============================================================
+       CONFIGURATION
+       Change these values to adapt the dashboard to a new topic.
+    ============================================================ */
+    const CONFIG = {
+      // Brand
+      topic: "AGI",
+      title: "AGI Intelligence Dashboard",
+      subtitle: "Real-time monitoring · 100+ outlets",
+      brandIcon: "🧠",
+      
+      // Data
+      dataUrl: "./articles.json",
+      refreshInterval: 5 * 60 * 1000,  // 5 minutes in ms
+      
+      // Display
+      maxCards: 24,
+      maxTickerItems: 20,
+      showAmplification: true,
+      showCredibility: true,
+      
+      // Colors (mirrors CSS vars — override both for full consistency)
+      primaryColor: "#6C63FF",
+      accentColor: "#FF6B6B"
+    };
+
+    /* ============================================================
+       STATE
+    ============================================================ */
+    let allArticles = [];
+    let currentFilter = 'all';
+
+    /* ============================================================
+       DATA LOADING
+    ============================================================ */
+    async function loadData() {
+      try {
+        // Add cache-busting param so we always get fresh data
+        const url = `${CONFIG.dataUrl}?t=${Date.now()}`;
+        const response = await fetch(url);
+        
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const data = await response.json();
+        
+        // Handle both formats: raw array or dashboard_feed object
+        if (Array.isArray(data)) {
+          allArticles = data;
+          renderDashboard({ articles: data, stats: computeStats(data) });
+        } else {
+          allArticles = data.articles || [];
+          renderDashboard(data);
+        }
+        
+        // Hide loading overlay
+        document.getElementById('loading').classList.add('hidden');
+        
+      } catch (err) {
+        console.error('Failed to load data:', err);
+        
+        // If articles.json doesn't exist yet, show demo data
+        allArticles = getDemoArticles();
+        renderDashboard({ articles: allArticles, stats: computeStats(allArticles) });
+        document.getElementById('loading').classList.add('hidden');
+        
+        document.getElementById('last-updated').textContent = '⚠️ Using demo data';
+      }
+    }
+
+    /* ============================================================
+       RENDER DASHBOARD
+    ============================================================ */
+    function renderDashboard(data) {
+      const { articles, stats, ticker_items } = data;
+      
+      // Update header stats
+      document.getElementById('stat-outlets').textContent = stats?.outlets_active || new Set(articles.map(a => a.outlet_id)).size;
+      document.getElementById('stat-articles').textContent = articles.length;
+      document.getElementById('stat-avg-amp').textContent = stats?.avg_amplification || Math.round(articles.reduce((s, a) => s + (a.amplification_score || 50), 0) / articles.length);
+      document.getElementById('last-updated').textContent = `Updated ${timeAgo(new Date())}`;
+      
+      // Update document title
+      document.title = `${CONFIG.title} · ${articles.length} stories`;
+      
+      // Render components
+      renderTicker(ticker_items || articles.slice(0, 20));
+      renderCards(articles);
+      renderSidebarStats(stats, articles);
+      renderCredibilityList(articles);
+      renderTopicTags(articles);
+    }
+
+    /* ============================================================
+       TICKER
+    ============================================================ */
+    function renderTicker(items) {
+      const track = document.getElementById('ticker-track');
+      const html = items.map(item => `
+        <a class="ticker-item" href="${escHtml(item.url)}" target="_blank" rel="noopener">
+          <span class="ticker-outlet">${escHtml(item.outlet_name || item.outlet || '')}</span>
+          <span class="ticker-sep">·</span>
+          <span class="ticker-headline">${escHtml(item.headline)}</span>
+        </a>
+      `).join('');
+      
+      // Duplicate for seamless loop
+      track.innerHTML = html + html;
+    }
+
+    /* ============================================================
+       NEWS CARDS
+    ============================================================ */
+    function renderCards(articles, filter = 'all') {
+      const container = document.getElementById('cards-container');
+      
+      let filtered = filter === 'featured' 
+        ? articles.filter(a => a.is_featured)
+        : articles;
+      
+      filtered = filtered.slice(0, CONFIG.maxCards);
+      
+      if (!filtered.length) {
+        container.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1">
+            <h3>No stories yet</h3>
+            <p>The feed is loading or no articles match this filter.</p>
+          </div>
+        `;
+        return;
+      }
+      
+      container.innerHTML = filtered.map(article => renderCard(article)).join('');
+    }
+
+    function renderCard(article) {
+      const ampScore = article.amplification_score ?? 50;
+      const credScore = article.credibility_score ?? 75;
+      const isHigh = ampScore >= 75;
+      const isFeatured = article.is_featured;
+      
+      const ageLabel = article.age_label || timeAgo(new Date(article.published_at));
+      
+      return `
+        <div class="card ${isFeatured ? 'featured' : ''}" onclick="window.open('${escHtml(article.url)}', '_blank', 'noopener')">
+          <div class="card-meta">
+            <img 
+              class="outlet-logo" 
+              src="${escHtml(article.logo_url || '')}" 
+              alt="${escHtml(article.outlet_name || '')}"
+              onerror="this.style.display='none'"
+            >
+            <span class="outlet-name">${escHtml(article.outlet_name || article.outlet || '')}</span>
+            <span class="card-age">${ageLabel}</span>
+          </div>
+          
+          <h3 class="card-headline">${escHtml(article.headline)}</h3>
+          
+          ${article.summary ? `<p class="card-summary">${escHtml(article.summary)}</p>` : ''}
+          
+          <div class="card-footer">
+            ${CONFIG.showAmplification ? `
+              <div class="score-badge amplification ${isHigh ? 'high' : ''}">
+                📡 ${ampScore}
+              </div>
+            ` : ''}
+            
+            ${CONFIG.showCredibility ? `
+              <div class="score-badge credibility">
+                ✓ ${credScore}
+              </div>
+            ` : ''}
+            
+            <div class="score-bar" style="flex:1">
+              <div class="score-fill" style="width:${ampScore}%"></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* ============================================================
+       SIDEBAR
+    ============================================================ */
+    function renderSidebarStats(stats, articles) {
+      const outlets = new Set(articles.map(a => a.outlet_id)).size;
+      const last24h = articles.filter(a => {
+        const ageMs = Date.now() - new Date(a.published_at).getTime();
+        return ageMs < 24 * 60 * 60 * 1000;
+      }).length;
+      const avgAmp = Math.round(articles.reduce((s, a) => s + (a.amplification_score || 50), 0) / articles.length);
+      
+      document.getElementById('sidebar-outlets').textContent = stats?.outlets_active || outlets;
+      document.getElementById('sidebar-24h').textContent = stats?.articles_last_24h || last24h;
+      document.getElementById('sidebar-amp').textContent = stats?.avg_amplification || avgAmp;
+      
+      // Top outlet: most represented in top 20
+      const counts = {};
+      articles.slice(0, 20).forEach(a => {
+        const name = a.outlet_name || a.outlet || 'Unknown';
+        counts[name] = (counts[name] || 0) + 1;
+      });
+      const topOutlet = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      const topEl = document.getElementById('sidebar-top');
+      if (topOutlet) {
+        topEl.textContent = topOutlet[0].split(' ').slice(0, 2).join(' ');
+        topEl.style.fontSize = '12px';
+      }
+    }
+
+    function renderCredibilityList(articles) {
+      const container = document.getElementById('credibility-list');
+      
+      // Aggregate credibility by outlet
+      const outletMap = {};
+      for (const a of articles) {
+        const key = a.outlet_id || a.outlet_name;
+        if (!outletMap[key]) {
+          outletMap[key] = { name: a.outlet_name || a.outlet || key, score: a.credibility_score || 75, count: 0 };
+        }
+        outletMap[key].count++;
+      }
+      
+      const sorted = Object.values(outletMap)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 8);
+      
+      container.innerHTML = sorted.map((outlet, i) => `
+        <div class="credibility-item">
+          <div class="cred-rank">#${i + 1}</div>
+          <div class="cred-outlet">${escHtml(outlet.name)}</div>
+          <div class="cred-bar"><div class="cred-fill" style="width:${outlet.score}%"></div></div>
+          <div class="cred-score">${outlet.score}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderTopicTags(articles) {
+      const container = document.getElementById('topic-tags');
+      
+      // Extract keywords from headlines
+      const stopWords = new Set(['the','a','an','and','or','but','in','on','at','to','for','of','with','by','is','are','was','were','has','have','will','its','ai','new','says','report','first','year','show','now']);
+      const counts = {};
+      
+      for (const a of articles) {
+        const words = a.headline.toLowerCase()
+          .replace(/[^a-z0-9\s]/g, '')
+          .split(/\s+/)
+          .filter(w => w.length > 3 && !stopWords.has(w));
+        
+        for (const w of words) {
+          counts[w] = (counts[w] || 0) + 1;
+        }
+      }
+      
+      const topTopics = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 16);
+      
+      container.innerHTML = topTopics.map(([word, count]) => `
+        <div class="topic-tag" onclick="filterByTopic('${escHtml(word)}')">
+          ${escHtml(word)} <span class="count">${count}</span>
+        </div>
+      `).join('');
+    }
+
+    /* ============================================================
+       FILTERS
+    ============================================================ */
+    function filterCards(filter) {
+      currentFilter = filter;
+      document.getElementById('filter-all').style.background = filter === 'all' ? 'var(--primary)' : 'var(--bg-card)';
+      document.getElementById('filter-all').style.color = filter === 'all' ? 'white' : 'var(--text-secondary)';
+      document.getElementById('filter-featured').style.background = filter === 'featured' ? 'var(--primary)' : 'var(--bg-card)';
+      document.getElementById('filter-featured').style.color = filter === 'featured' ? 'white' : 'var(--text-secondary)';
+      renderCards(allArticles, filter);
+    }
+
+    function filterByTopic(keyword) {
+      const filtered = allArticles.filter(a => 
+        a.headline.toLowerCase().includes(keyword.toLowerCase())
+      );
+      renderCards(filtered.length > 0 ? filtered : allArticles, 'all');
+      
+      // Highlight active tag
+      document.querySelectorAll('.topic-tag').forEach(tag => {
+        tag.classList.toggle('active', tag.textContent.trim().startsWith(keyword));
+      });
+    }
+
+    /* ============================================================
+       UTILITIES
+    ============================================================ */
+    function timeAgo(date) {
+      const ms = Date.now() - new Date(date).getTime();
+      const mins = Math.floor(ms / 60000);
+      if (mins < 1) return 'just now';
+      if (mins < 60) return `${mins}m ago`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `${hrs}h ago`;
+      return `${Math.floor(hrs / 24)}d ago`;
+    }
+
+    function escHtml(str) {
+      if (typeof str !== 'string') return '';
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function computeStats(articles) {
+      return {
+        outlets_active: new Set(articles.map(a => a.outlet_id)).size,
+        articles_total: articles.length,
+        articles_last_24h: articles.filter(a => Date.now() - new Date(a.published_at).getTime() < 86400000).length,
+        avg_amplification: Math.round(articles.reduce((s, a) => s + (a.amplification_score || 50), 0) / articles.length)
+      };
+    }
+
+    /* ============================================================
+       DEMO DATA (used when articles.json doesn't exist yet)
+    ============================================================ */
+    function getDemoArticles() {
+      const now = new Date();
+      return [
+        { id: 'demo-1', headline: 'OpenAI releases new reasoning model with breakthrough performance on scientific benchmarks', outlet_name: 'MIT Technology Review', outlet_id: 'mit-tech-review', url: '#', published_at: new Date(now - 3600000).toISOString(), summary: 'The latest model shows significant improvements across mathematics, coding, and scientific reasoning tasks...', amplification_score: 94, credibility_score: 96, is_featured: true, age_label: '1h ago', logo_url: 'https://www.technologyreview.com/favicon.ico', category: 'product' },
+        { id: 'demo-2', headline: 'Anthropic publishes research on interpretability techniques for large language models', outlet_name: 'Ars Technica', outlet_id: 'ars-technica', url: '#', published_at: new Date(now - 7200000).toISOString(), summary: 'New research sheds light on how neural networks represent and process information...', amplification_score: 78, credibility_score: 90, is_featured: true, age_label: '2h ago', logo_url: 'https://arstechnica.com/favicon.ico', category: 'research' },
+        { id: 'demo-3', headline: 'DeepMind achieves new milestone in protein structure prediction with AlphaFold successor', outlet_name: 'The Guardian', outlet_id: 'guardian-tech', url: '#', published_at: new Date(now - 10800000).toISOString(), summary: 'The upgraded model can predict interactions between proteins and small molecules...', amplification_score: 85, credibility_score: 88, is_featured: true, age_label: '3h ago', logo_url: 'https://www.theguardian.com/favicon.ico', category: 'research' },
+        { id: 'demo-4', headline: 'AI safety researchers publish framework for evaluating emergent capabilities in foundation models', outlet_name: 'VentureBeat', outlet_id: 'venturebeat', url: '#', published_at: new Date(now - 14400000).toISOString(), summary: 'A new evaluation methodology aims to identify dangerous capabilities before deployment...', amplification_score: 62, credibility_score: 78, is_featured: false, age_label: '4h ago', logo_url: 'https://venturebeat.com/favicon.ico', category: 'research' },
+        { id: 'demo-5', headline: 'Google announces Gemini Ultra 2 with expanded context window and multimodal capabilities', outlet_name: 'Wired', outlet_id: 'wired', url: '#', published_at: new Date(now - 18000000).toISOString(), summary: 'The new model supports 2M token context and can process video, audio, and code simultaneously...', amplification_score: 91, credibility_score: 88, is_featured: false, age_label: '5h ago', logo_url: 'https://www.wired.com/favicon.ico', category: 'product' },
+        { id: 'demo-6', headline: 'EU AI Act implementation timeline published; companies have 24 months to comply', outlet_name: 'Reuters', outlet_id: 'reuters-tech', url: '#', published_at: new Date(now - 21600000).toISOString(), summary: 'European regulators have released detailed guidance on compliance requirements for high-risk AI systems...', amplification_score: 71, credibility_score: 97, is_featured: false, age_label: '6h ago', logo_url: 'https://www.reuters.com/favicon.ico', category: 'policy' }
+      ];
+    }
+
+    /* ============================================================
+       INIT
+    ============================================================ */
+    // Apply config
+    document.getElementById('brand-title').textContent = CONFIG.title;
+    document.getElementById('brand-subtitle').textContent = CONFIG.subtitle;
+    document.querySelector('.brand-icon').textContent = CONFIG.brandIcon;
+    
+    // Initial load
+    loadData();
+    
+    // Auto-refresh
+    setInterval(loadData, CONFIG.refreshInterval);
+  </script>
+</body>
+</html>

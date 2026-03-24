@@ -1,0 +1,289 @@
+{
+  "name": "AGI News Monitoring — Complete Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger (Every 30 min)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [80, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Outlet list — replace with your outlets\n// In production, load from outlets.json file or HTTP request\nconst outlets = [\n  { id: 'mit-tech-review', name: 'MIT Technology Review', rss_url: 'https://www.technologyreview.com/feed/', credibility_score: 96, tier: 1, logo_url: 'https://www.technologyreview.com/favicon.ico', category: 'tech-deep' },\n  { id: 'wired', name: 'Wired', rss_url: 'https://www.wired.com/feed/rss', credibility_score: 88, tier: 1, logo_url: 'https://www.wired.com/favicon.ico', category: 'tech-mainstream' },\n  { id: 'ars-technica', name: 'Ars Technica', rss_url: 'https://feeds.arstechnica.com/arstechnica/index', credibility_score: 90, tier: 1, logo_url: 'https://arstechnica.com/favicon.ico', category: 'tech-deep' },\n  { id: 'techcrunch', name: 'TechCrunch', rss_url: 'https://techcrunch.com/feed/', credibility_score: 82, tier: 1, logo_url: 'https://techcrunch.com/favicon.ico', category: 'tech-mainstream' },\n  { id: 'reuters-tech', name: 'Reuters Technology', rss_url: 'https://feeds.reuters.com/reuters/technologyNews', credibility_score: 97, tier: 1, logo_url: 'https://www.reuters.com/favicon.ico', category: 'wire' },\n  { id: 'the-verge', name: 'The Verge', rss_url: 'https://www.theverge.com/rss/index.xml', credibility_score: 83, tier: 1, logo_url: 'https://www.theverge.com/favicon.ico', category: 'tech-mainstream' },\n  { id: 'venturebeat', name: 'VentureBeat', rss_url: 'https://venturebeat.com/feed/', credibility_score: 78, tier: 2, logo_url: 'https://venturebeat.com/favicon.ico', category: 'tech-trade' },\n  { id: 'bbc-tech', name: 'BBC Technology', rss_url: 'http://feeds.bbci.co.uk/news/technology/rss.xml', credibility_score: 91, tier: 1, logo_url: 'https://www.bbc.com/favicon.ico', category: 'mainstream' },\n  { id: 'guardian-tech', name: 'The Guardian Tech', rss_url: 'https://www.theguardian.com/technology/rss', credibility_score: 88, tier: 1, logo_url: 'https://www.theguardian.com/favicon.ico', category: 'mainstream' },\n  { id: 'ieee-spectrum', name: 'IEEE Spectrum', rss_url: 'https://spectrum.ieee.org/feeds/feed.rss', credibility_score: 93, tier: 1, logo_url: 'https://spectrum.ieee.org/favicon.ico', category: 'tech-deep' }\n];\n\n// AGI keywords for relevance filtering\nconst AGI_KEYWORDS = [\n  'agi', 'artificial general intelligence', 'llm', 'large language model',\n  'foundation model', 'ai safety', 'openai', 'anthropic', 'deepmind',\n  'gemini', 'claude', 'gpt', 'superintelligence', 'machine learning',\n  'neural network', 'reasoning model', 'frontier model'\n];\n\nreturn outlets.map(outlet => ({ json: { outlet, keywords: AGI_KEYWORDS } }));"
+      },
+      "id": "load-outlets",
+      "name": "Load Outlet List",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [300, 300]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.outlet.rss_url }}",
+        "options": {
+          "timeout": 10000,
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "fetch-rss",
+      "name": "Fetch RSS Feed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [520, 300],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse RSS XML and normalize to standard schema\nconst outlet = $input.first().json.outlet;\nconst keywords = $input.first().json.keywords;\nconst xml = $input.last().json.data || '';\n\nif (!xml || xml.includes('error')) {\n  console.log(`Failed to fetch ${outlet.name}`);\n  return [];\n}\n\n// Simple XML parser (inline — no dependencies)\nfunction extractTags(xml, tag) {\n  const regex = new RegExp(`<${tag}[^>]*>([\\\\s\\\\S]*?)<\\/${tag}>`, 'gi');\n  const matches = [];\n  let match;\n  while ((match = regex.exec(xml)) !== null) {\n    matches.push(match[1].trim());\n  }\n  return matches;\n}\n\nfunction cleanText(text) {\n  return text\n    .replace(/<[^>]*>/g, '')  // Strip HTML tags\n    .replace(/&amp;/g, '&')\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&#\\d+;/g, '')\n    .trim();\n}\n\n// Extract item blocks\nconst itemPattern = /<item[^>]*>([\\s\\S]*?)<\\/item>/gi;\nconst items = [];\nlet itemMatch;\nwhile ((itemMatch = itemPattern.exec(xml)) !== null) {\n  items.push(itemMatch[1]);\n}\n\nconst articles = [];\nconst now = Date.now();\n\nfor (const item of items.slice(0, 5)) {  // Max 5 per outlet\n  const title = cleanText(extractTags(item, 'title')[0] || '');\n  const link = (extractTags(item, 'link')[0] || '').trim().replace(/<!\\[CDATA\\[|\\]\\]>/g, '');\n  const pubDate = extractTags(item, 'pubDate')[0] || extractTags(item, 'dc:date')[0] || new Date().toISOString();\n  const description = cleanText(extractTags(item, 'description')[0] || '').slice(0, 400);\n  \n  if (!title || !link) continue;\n  \n  // Relevance check — does this article match our keywords?\n  const titleLower = title.toLowerCase();\n  const descLower = description.toLowerCase();\n  const isRelevant = keywords.some(kw => titleLower.includes(kw) || descLower.includes(kw));\n  \n  // For tier-1 outlets, include all; for tier-2+, filter by keyword\n  if (outlet.tier > 1 && !isRelevant) continue;\n  \n  let publishedAt;\n  try {\n    publishedAt = new Date(pubDate).toISOString();\n  } catch(e) {\n    publishedAt = new Date().toISOString();\n  }\n  \n  articles.push({\n    id: `${outlet.id}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,\n    headline: title.slice(0, 300),\n    outlet_id: outlet.id,\n    outlet_name: outlet.name,\n    url: link,\n    published_at: publishedAt,\n    fetched_at: new Date().toISOString(),\n    summary: description.slice(0, 400),\n    category: outlet.category,\n    credibility_score: outlet.credibility_score,\n    display_tier: outlet.tier,\n    logo_url: outlet.logo_url,\n    amplification_score: null,  // Enriched in next step\n    is_featured: false\n  });\n}\n\nreturn articles.map(a => ({ json: a }));"
+      },
+      "id": "parse-normalize",
+      "name": "Parse & Normalize Articles",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Enrich with amplification score using Hacker News API (free)\n// Replace with Twitter/X API or Brandwatch for production\n\nconst article = $json;\n\n// Extract top keywords from headline for HN search\nconst stopWords = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'is', 'are', 'was', 'were', 'has', 'have', 'had', 'will', 'would', 'could', 'should', 'its', 'it', 'this', 'that', 'from']);\nconst keywords = article.headline\n  .toLowerCase()\n  .replace(/[^a-z0-9\\s]/g, '')\n  .split(' ')\n  .filter(w => w.length > 3 && !stopWords.has(w))\n  .slice(0, 4)\n  .join(' ');\n\nreturn [{ json: { ...article, _hn_query: keywords } }];"
+      },
+      "id": "prep-amplification",
+      "name": "Prep Amplification Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://hn.algolia.com/api/v1/search?query={{ encodeURIComponent($json._hn_query) }}&numericFilters=points>5&hitsPerPage=5",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "fetch-hn-score",
+      "name": "Fetch HN Score (Amplification)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [1180, 300],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Calculate amplification score from HN data\nconst article = $('Prep Amplification Query').first().json;\nconst hnData = $json;\n\nlet hnPoints = 0;\nlet hnComments = 0;\n\nif (hnData.hits) {\n  for (const hit of hnData.hits) {\n    hnPoints += (hit.points || 0);\n    hnComments += (hit.num_comments || 0);\n  }\n}\n\n// Normalize to 0-100\n// 500+ points = score of 90+; 0 points = score based on credibility alone\nconst pointsScore = Math.min(100, Math.round(hnPoints / 5));\nconst commentBoost = Math.min(20, Math.round(hnComments / 10));\nconst baseScore = Math.round(article.credibility_score * 0.3); // Credibility floor\n\nconst amplificationScore = Math.min(100, pointsScore + commentBoost + baseScore);\n\n// Calculate age for display\nconst publishedMs = new Date(article.published_at).getTime();\nconst ageMs = Date.now() - publishedMs;\nconst ageHours = ageMs / (1000 * 60 * 60);\nlet ageLabel;\nif (ageHours < 1) ageLabel = `${Math.round(ageMs / 60000)}m ago`;\nelse if (ageHours < 24) ageLabel = `${Math.round(ageHours)}h ago`;\nelse ageLabel = `${Math.round(ageHours / 24)}d ago`;\n\nreturn [{\n  json: {\n    ...article,\n    amplification_score: amplificationScore,\n    hn_points: hnPoints,\n    hn_comments: hnComments,\n    age_label: ageLabel,\n    _hn_query: undefined  // Clean up temp field\n  }\n}];"
+      },
+      "id": "calc-amplification",
+      "name": "Calculate Amplification Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1400, 300]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "articles",
+        "include": "allFields"
+      },
+      "id": "aggregate-all",
+      "name": "Aggregate All Articles",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [1620, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sort, deduplicate, and build final dashboard feed\nconst allArticles = $json.articles || [];\n\n// Deduplicate by URL\nconst seen = new Set();\nconst deduped = allArticles.filter(a => {\n  if (!a.url || seen.has(a.url)) return false;\n  seen.add(a.url);\n  return true;\n});\n\n// Calculate weighted sort score\nfunction getRecencyScore(publishedAt) {\n  const ageMs = Date.now() - new Date(publishedAt).getTime();\n  const ageHours = ageMs / (1000 * 60 * 60);\n  if (ageHours < 1) return 1.0;\n  if (ageHours < 6) return 0.8;\n  if (ageHours < 24) return 0.5;\n  return 0.2;\n}\n\nconst scored = deduped.map(a => ({\n  ...a,\n  _sort_score: ((a.amplification_score || 50) * 0.4) + (getRecencyScore(a.published_at) * 100 * 0.6)\n}));\n\n// Sort by combined score\nscored.sort((a, b) => b._sort_score - a._sort_score);\n\n// Mark top 3 as featured\nscored.slice(0, 3).forEach(a => a.is_featured = true);\n\n// Take top 50\nconst articles = scored.slice(0, 50).map(a => {\n  const { _sort_score, ...clean } = a;\n  return clean;\n});\n\n// Build stats\nconst stats = {\n  outlets_active: new Set(articles.map(a => a.outlet_id)).size,\n  articles_total: articles.length,\n  articles_last_24h: articles.filter(a => {\n    const ageMs = Date.now() - new Date(a.published_at).getTime();\n    return ageMs < 24 * 60 * 60 * 1000;\n  }).length,\n  avg_amplification: Math.round(articles.reduce((sum, a) => sum + (a.amplification_score || 0), 0) / articles.length),\n  top_outlet_today: (() => {\n    const counts = {};\n    articles.slice(0, 20).forEach(a => counts[a.outlet_name] = (counts[a.outlet_name] || 0) + 1);\n    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || '';\n  })()\n};\n\n// Build ticker items (top 20 by recency)\nconst ticker = [...articles]\n  .sort((a, b) => new Date(b.published_at) - new Date(a.published_at))\n  .slice(0, 20)\n  .map(a => ({ headline: a.headline, outlet: a.outlet_name, url: a.url, published_at: a.published_at }));\n\nconst feed = {\n  generated_at: new Date().toISOString(),\n  total_articles: articles.length,\n  articles,\n  ticker_items: ticker,\n  top_stories: articles.slice(0, 5),\n  stats\n};\n\nreturn [{ json: feed }];"
+      },
+      "id": "build-feed",
+      "name": "Build Dashboard Feed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1840, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Convert feed to JSON string for writing\nconst feed = $json;\nreturn [{ json: { content: JSON.stringify(feed, null, 2) } }];"
+      },
+      "id": "serialize-json",
+      "name": "Serialize to JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2060, 300]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.github.com/repos/YOUR_ORG/YOUR_REPO/contents/articles.json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $env.GITHUB_TOKEN }}" },
+            { "name": "Accept", "value": "application/vnd.github.v3+json" }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            { "name": "message", "value": "chore: update articles data" },
+            { "name": "content", "value": "={{ Buffer.from($json.content).toString('base64') }}" },
+            { "name": "sha", "value": "={{ $vars.current_sha }}" }
+          ]
+        },
+        "method": "PUT",
+        "options": {}
+      },
+      "id": "write-to-github",
+      "name": "Write to GitHub (articles.json)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [2280, 200],
+      "notes": "Option A: Write to GitHub repo for GitHub Pages / Vercel deployment",
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "/var/www/dashboard/articles.json",
+        "dataPropertyName": "content"
+      },
+      "id": "write-to-disk",
+      "name": "Write to Disk (Self-Hosted)",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [2280, 400],
+      "notes": "Option B: Write to local disk for self-hosted server"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.stats?.articles_last_24h }}",
+              "rightValue": 10,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            }
+          ]
+        }
+      },
+      "id": "check-health",
+      "name": "Check Feed Health",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2060, 500],
+      "notes": "Alert if fewer than 10 articles in last 24h — may indicate feed failures"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $env.TELEGRAM_CHAT_ID }}",
+        "text": "=⚠️ AGI Dashboard Alert: Only {{ $json.stats.articles_last_24h }} articles in the last 24h (expected 50+). Check RSS feeds.\n\nGenerated: {{ $json.generated_at }}",
+        "additionalFields": {}
+      },
+      "id": "alert-telegram",
+      "name": "Alert via Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.1,
+      "position": [2280, 580],
+      "notes": "Optional: alert if feed health is poor. Set TELEGRAM_CHAT_ID env var."
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (Every 30 min)": {
+      "main": [[{ "node": "Load Outlet List", "type": "main", "index": 0 }]]
+    },
+    "Load Outlet List": {
+      "main": [[{ "node": "Fetch RSS Feed", "type": "main", "index": 0 }]]
+    },
+    "Fetch RSS Feed": {
+      "main": [[{ "node": "Parse & Normalize Articles", "type": "main", "index": 0 }]]
+    },
+    "Parse & Normalize Articles": {
+      "main": [[{ "node": "Prep Amplification Query", "type": "main", "index": 0 }]]
+    },
+    "Prep Amplification Query": {
+      "main": [[{ "node": "Fetch HN Score (Amplification)", "type": "main", "index": 0 }]]
+    },
+    "Fetch HN Score (Amplification)": {
+      "main": [[{ "node": "Calculate Amplification Score", "type": "main", "index": 0 }]]
+    },
+    "Calculate Amplification Score": {
+      "main": [[{ "node": "Aggregate All Articles", "type": "main", "index": 0 }]]
+    },
+    "Aggregate All Articles": {
+      "main": [[{ "node": "Build Dashboard Feed", "type": "main", "index": 0 }]]
+    },
+    "Build Dashboard Feed": {
+      "main": [
+        [{ "node": "Serialize to JSON", "type": "main", "index": 0 }],
+        [{ "node": "Check Feed Health", "type": "main", "index": 0 }]
+      ]
+    },
+    "Serialize to JSON": {
+      "main": [
+        [{ "node": "Write to GitHub (articles.json)", "type": "main", "index": 0 }],
+        [{ "node": "Write to Disk (Self-Hosted)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Feed Health": {
+      "main": [
+        [{ "node": "Alert via Telegram", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "meta": {
+    "instanceId": "agi-dashboard-monitoring"
+  },
+  "pinData": {},
+  "versionId": "1.0.0",
+  "triggerCount": 0,
+  "tags": ["agi", "dashboard", "monitoring", "rss", "automation"],
+  "_setup_notes": {
+    "required_env_vars": {
+      "GITHUB_TOKEN": "Personal access token with repo write permissions (for GitHub Pages deployment)",
+      "TELEGRAM_CHAT_ID": "Your Telegram chat ID for alerts (optional)"
+    },
+    "required_credentials": {
+      "n8n_telegram": "Telegram Bot API credentials (optional — only for alerts)"
+    },
+    "first_run_steps": [
+      "1. Import this JSON into n8n via New Workflow → Import",
+      "2. Update GITHUB_TOKEN and TELEGRAM_CHAT_ID in n8n environment variables",
+      "3. Update the GitHub repo URL in 'Write to GitHub' node (YOUR_ORG/YOUR_REPO)",
+      "4. Get the current SHA of articles.json from GitHub API and set $vars.current_sha",
+      "5. OR: Use 'Write to Disk' node instead of GitHub for self-hosted setups",
+      "6. Run manually once to test",
+      "7. Activate the workflow for automatic scheduling"
+    ],
+    "customization": [
+      "Edit 'Load Outlet List' node to change which outlets are monitored",
+      "Edit keywords array in that same node to filter by different topics",
+      "Edit 'Build Dashboard Feed' node to change sort algorithm or article count",
+      "Replace HN amplification with Twitter/X API for production-grade social signals"
+    ]
+  }
+}
